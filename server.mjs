@@ -12,39 +12,83 @@ const PUBLIC = path.join(__dirname, 'public');
 const DATA_DIR = process.env.DATA_DIR || '/tmp/bmcl-data';
 const SESSION_SECRET = process.env.SESSION_SECRET || 'bmcl-dev-secret';
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
+const GH_TOKEN = process.env.GH_TOKEN || '';
+const GH_REPO = process.env.GH_REPO || 'fft1145/bmcl-site';
+const GH_BRANCH = process.env.GH_BRANCH || 'main';
 
 await fs.mkdir(DATA_DIR, { recursive: true });
 
+async function ghRead(file) {
+  if (!GH_TOKEN) return null;
+  try {
+    const res = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/data/${file}?ref=${GH_BRANCH}`, {
+      headers: { Authorization: 'Bearer ' + GH_TOKEN, Accept: 'application/vnd.github.v3+json' }
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return JSON.parse(Buffer.from(data.content, 'base64').toString('utf8'));
+  } catch { return null; }
+}
+
+async function ghWrite(file, content) {
+  if (!GH_TOKEN) return;
+  try {
+    const getRes = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/data/${file}?ref=${GH_BRANCH}`, {
+      headers: { Authorization: 'Bearer ' + GH_TOKEN, Accept: 'application/vnd.github.v3+json' }
+    });
+    const existing = getRes.ok ? await getRes.json() : null;
+    const body = {
+      message: 'API data update: ' + file,
+      content: Buffer.from(JSON.stringify(content, null, 2)).toString('base64'),
+      branch: GH_BRANCH
+    };
+    if (existing && existing.sha) body.sha = existing.sha;
+    await fetch(`https://api.github.com/repos/${GH_REPO}/contents/data/${file}`, {
+      method: 'PUT',
+      headers: { Authorization: 'Bearer ' + GH_TOKEN, Accept: 'application/vnd.github.v3+json', 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+  } catch (e) { console.error('GitHub 持久化失败:', e.message); }
+}
+
 const store = {
-  async _read(file, fallback) {
-    try {
-      const raw = await fs.readFile(path.join(DATA_DIR, file), 'utf8');
-      return JSON.parse(raw);
-    } catch { return fallback; }
+  _cache: { users: null, payments: null },
+  async _load(type) {
+    if (this._cache[type]) return this._cache[type];
+    const file = type + '.json';
+    let data = await ghRead(file);
+    if (!data) {
+      try { data = JSON.parse(await fs.readFile(path.join(DATA_DIR, file), 'utf8')); } catch { data = {}; }
+    }
+    this._cache[type] = data;
+    return data;
   },
-  async _write(file, data) {
+  async _save(type, data) {
+    this._cache[type] = data;
+    const file = type + '.json';
     await fs.writeFile(path.join(DATA_DIR, file), JSON.stringify(data, null, 2), 'utf8');
+    await ghWrite(file, data);
   },
   async getUser(username) {
-    const users = await this._read('users.json', {});
+    const users = await this._load('users');
     return users[String(username).toLowerCase()] || null;
   },
   async saveUser(user) {
-    const users = await this._read('users.json', {});
+    const users = await this._load('users');
     users[user.username.toLowerCase()] = user;
-    await this._write('users.json', users);
+    await this._save('users', users);
   },
   async getPayment(id) {
-    const payments = await this._read('payments.json', {});
+    const payments = await this._load('payments');
     return payments[id] || null;
   },
   async savePayment(payment) {
-    const payments = await this._read('payments.json', {});
+    const payments = await this._load('payments');
     payments[payment.id] = payment;
-    await this._write('payments.json', payments);
+    await this._save('payments', payments);
   },
   async listPayments() {
-    const payments = await this._read('payments.json', {});
+    const payments = await this._load('payments');
     return Object.values(payments);
   }
 };

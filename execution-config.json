@@ -14,7 +14,10 @@
     "environment": {
       "PORT": "8000",
       "SESSION_SECRET": "bmcl-2026-secret-fft1145",
-      "ADMIN_TOKEN": "bmcl-admin-fft1145-2026"
+      "ADMIN_TOKEN": "bmcl-admin-fft1145-2026",
+      "GH_TOKEN": "",
+      "GH_REPO": "fft1145/bmcl-site",
+      "GH_BRANCH": "main"
     }
   }
 }
