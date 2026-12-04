@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "build": {
+    "runtime_key": "nodejs20",
+    "build_script": "build.sh",
+    "output_dir": "dist",
+    "environment": {},
+    "timeout_seconds": 3600
+  },
+  "runtime": {
+    "runtime_key": "nodejs20",
+    "start_script": "run.sh",
+    "port": 8000,
+    "environment": {
+      "PORT": "8000",
+      "SESSION_SECRET": "bmcl-2026-secret-fft1145",
+      "ADMIN_TOKEN": "bmcl-admin-fft1145-2026"
+    }
+  }
+}
