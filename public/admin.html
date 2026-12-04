@@ -40,28 +40,49 @@
     </div>
 
     <div id="adminPanel" class="hidden">
-      <button class="btn-refresh" onclick="loadPayments()">刷新列表</button>
+      <div style="display:flex;gap:8px;margin-bottom:20px">
+        <button class="btn-refresh" onclick="loadPayments()">刷新列表</button>
+        <button class="btn-reject" onclick="logout()">退出登录</button>
+      </div>
       <div id="paymentsList"></div>
     </div>
   </div>
 
   <script>
     let token = localStorage.getItem('bmcl_admin_token') || '';
-    if (token) {
-      document.getElementById('adminToken').value = token;
-      showPanel();
-      loadPayments();
-    }
 
-    function login() {
-      token = document.getElementById('adminToken').value.trim();
+    async function login() {
+      const input = document.getElementById('adminToken');
+      const msg = document.getElementById('loginMsg');
+      token = input.value.trim();
       if (!token) {
-        document.getElementById('loginMsg').textContent = '请输入令牌';
+        msg.textContent = '请输入令牌';
         return;
       }
-      localStorage.setItem('bmcl_admin_token', token);
-      showPanel();
-      loadPayments();
+      msg.textContent = '验证中...';
+      try {
+        const res = await fetch('/api/admin/payments', {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message || '令牌无效');
+        localStorage.setItem('bmcl_admin_token', token);
+        msg.textContent = '';
+        showPanel();
+        renderPayments(data.payments || []);
+      } catch (err) {
+        msg.textContent = err.message;
+        token = '';
+        localStorage.removeItem('bmcl_admin_token');
+      }
+    }
+
+    function logout() {
+      token = '';
+      localStorage.removeItem('bmcl_admin_token');
+      document.getElementById('adminToken').value = '';
+      document.getElementById('adminPanel').classList.add('hidden');
+      document.getElementById('loginBox').classList.remove('hidden');
     }
 
     function showPanel() {
@@ -80,9 +101,19 @@
         if (!data.success) throw new Error(data.message || '加载失败');
         renderPayments(data.payments || []);
       } catch (err) {
-        list.innerHTML = '<p class="empty" style="color:#ef4444">' + err.message + '</p>';
+        list.innerHTML = '<p class="empty" style="color:#ef4444">' + err.message + '</p>' +
+          '<div style="text-align:center;margin-top:16px"><button class="btn-reject" onclick="logout()">返回登录</button></div>';
       }
     }
+
+    if (token) {
+      document.getElementById('adminToken').value = token;
+      login();
+    }
+
+    document.getElementById('adminToken').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') login();
+    });
 
     function renderPayments(payments) {
       const list = document.getElementById('paymentsList');
