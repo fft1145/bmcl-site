@@ -1,5 +1,5 @@
-import { getStore } from '@netlify/blobs';
-import { route } from '../../api-core.js';
+const { getStore } = require('@netlify/blobs');
+const { route } = require('../../api-core.js');
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -35,7 +35,7 @@ function blobStore() {
   };
 }
 
-export const handler = async (event) => {
+exports.handler = async (event) => {
   if (event.httpMethod === 'OPTIONS') {
     return { statusCode: 204, headers: CORS_HEADERS, body: '' };
   }

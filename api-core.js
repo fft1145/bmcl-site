@@ -2,7 +2,7 @@
  * BMCL API 核心逻辑（同时供 Netlify Functions 与普通 Node.js 服务器使用）
  */
 
-import crypto from 'node:crypto';
+const crypto = require('node:crypto');
 
 const PBKDF2_ITERATIONS = 100000;
 const SESSION_TTL = 7 * 24 * 3600;
@@ -174,7 +174,7 @@ async function handleServersRecommend() {
   }
 }
 
-export async function route(path, method, body, headers, store, secret, adminToken) {
+async function route(path, method, body, headers, store, secret, adminToken) {
   if (path === 'auth/register' && method === 'POST') return handleRegister(body, store, secret);
   if (path === 'auth/login' && method === 'POST') return handleLogin(body, store, secret);
   if (path === 'auth/profile' && method === 'GET') return handleProfile(headers, store, secret);
@@ -185,4 +185,4 @@ export async function route(path, method, body, headers, store, secret, adminTok
   return error('接口不存在', 404);
 }
 
-export { json, error };
+module.exports = { route, json, error };

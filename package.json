@@ -3,7 +3,6 @@
   "version": "2.7.0",
   "private": true,
   "description": "BMCL 官网与 Netlify Functions / Node.js 后端",
-  "type": "module",
   "scripts": {
     "start": "node server.mjs"
   },
