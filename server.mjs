@@ -7,7 +7,7 @@ import { route } from './api-core.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 8000);
 const PUBLIC = path.join(__dirname, 'public');
-const DATA_DIR = path.join(__dirname, '.data');
+const DATA_DIR = process.env.DATA_DIR || '/tmp/bmcl-data';
 const SESSION_SECRET = process.env.SESSION_SECRET || 'bmcl-dev-secret';
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 
