@@ -1,0 +1,12 @@
+{
+  "testuser2": {
+    "username": "testuser2",
+    "salt": "29d9d57631b12787d37e15fdd1105f20",
+    "hash": "4a9ddd44bf3796c1a8b1a30e88f0271870bb9b26b24ae8285b085964033ac032",
+    "iterations": 100000,
+    "premium": false,
+    "premiumUntil": null,
+    "createdAt": "2026-12-04T18:05:25.710Z",
+    "lastLoginAt": "2026-12-04T18:05:25.710Z"
+  }
+}
