@@ -1,5 +1,5 @@
 const { getStore } = require('@netlify/blobs');
-const { route } = require('../../api-core.js');
+const { route } = require('./api-core.js');
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
