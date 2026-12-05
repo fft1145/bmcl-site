@@ -138,39 +138,41 @@ async function handleAdminApprove(body, headers, store, adminToken) {
 }
 
 async function handleServersRecommend() {
-  const url = 'https://www.mcserver.cn/';
+  const url = 'https://play.mcmod.cn/';
   try {
-    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36', Referer: 'https://www.mcserver.cn/' } });
+    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36', Referer: 'https://play.mcmod.cn/' } });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const html = await res.text();
     const servers = [];
-    const cardRegex = /<div[^>]*class="[^"]*server-card[^"]*"[^>]*>([\s\S]*?)<\/div>/gi;
+    // 尝试提取服务器卡片
+    const cardRegex = /<div[^>]*class="[^"]*server[^"]*"[^>]*>([\s\S]*?)<\/div>/gi;
     const cards = html.match(cardRegex) || [];
     if (!cards.length) {
+      // 通用提取：IP + 名称
       const ipRegex = /(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?/g;
-      const nameRegex = /<h[34][^>]*>([^<]{2,60})<\/h[34]>/g;
+      const nameRegex = /<h[234][^>]*>([^<]{2,60})<\/h[234]>/g;
       const ips = html.match(ipRegex) || [];
       let match;
       let idx = 0;
       while ((match = nameRegex.exec(html)) !== null && idx < ips.length) {
-        servers.push({ name: match[1].trim(), ip: ips[idx], players: '未知', source: 'mcserver.cn' });
+        servers.push({ name: match[1].trim(), ip: ips[idx], players: '未知', source: 'play.mcmod.cn' });
         idx++;
         if (servers.length >= 20) break;
       }
     } else {
       for (const card of cards.slice(0, 20)) {
-        const nameMatch = card.match(/<h[34][^>]*>([^<]+)<\/h[34]>/i) || card.match(/title="([^"]+)"/i);
+        const nameMatch = card.match(/<h[234][^>]*>([^<]+)<\/h[234]>/i) || card.match(/title="([^"]+)"/i);
         const ipMatch = card.match(/(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?/);
         const playersMatch = card.match(/(\d+)\s*\/\s*(\d+)/) || card.match(/在线[：:]\s*(\d+)/i);
-        servers.push({ name: nameMatch ? nameMatch[1].trim() : '未命名服务器', ip: ipMatch ? ipMatch[0] : '', players: playersMatch ? `${playersMatch[1]}/${playersMatch[2] || '?'}` : '未知', source: 'mcserver.cn' });
+        servers.push({ name: nameMatch ? nameMatch[1].trim() : '未命名服务器', ip: ipMatch ? ipMatch[0] : '', players: playersMatch ? `${playersMatch[1]}/${playersMatch[2] || '?'}` : '未知', source: 'play.mcmod.cn' });
       }
     }
     if (!servers.length) {
-      return json({ success: true, servers: [{ name: '示例服务器（解析失败）', ip: 'mc.example.com', players: '0/20', source: 'fallback' }], note: '服务器网页面结构可能已变更，当前显示示例数据' });
+      return json({ success: true, servers: [{ name: '示例服务器（解析失败）', ip: 'mc.example.com', players: '0/20', source: 'fallback' }], note: 'MC百科服务器页面结构可能已变更，当前显示示例数据' });
     }
     return json({ success: true, servers });
   } catch (err) {
-    return json({ success: true, servers: [{ name: '示例服务器（网络错误）', ip: 'mc.example.com', players: '0/20', source: 'fallback' }], note: '无法连接我的世界服务器网：' + (err.message || String(err)) });
+    return json({ success: true, servers: [{ name: '示例服务器（网络错误）', ip: 'mc.example.com', players: '0/20', source: 'fallback' }], note: '无法连接MC百科服务器列表：' + (err.message || String(err)) });
   }
 }
 
