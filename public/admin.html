@@ -3,34 +3,49 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BMCL 后台管理 - 付费审核</title>
+  <title>BMCL 管理后台</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f1115; color: #e6e9ef; padding: 24px; }
-    .container { max-width: 1000px; margin: 0 auto; }
+    .container { max-width: 1200px; margin: 0 auto; }
     h1 { margin-bottom: 24px; font-size: 24px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 20px; border-bottom: 1px solid #2a3040; padding-bottom: 12px; }
+    .tab { padding: 10px 20px; background: #171b24; border: 1px solid #2a3040; border-radius: 8px; cursor: pointer; color: #9aa3b2; }
+    .tab.active { background: #3b82f6; color: white; border-color: #3b82f6; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
     .card { background: #171b24; border: 1px solid #2a3040; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
     .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
     .badge { padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
     .badge-pending { background: #3b82f6; color: white; }
     .badge-approved { background: #22c55e; color: white; }
     .badge-rejected { background: #ef4444; color: white; }
+    .badge-banned { background: #ef4444; color: white; }
+    .badge-normal { background: #22c55e; color: white; }
     .field { margin: 6px 0; color: #9aa3b2; font-size: 14px; }
     .field strong { color: #e6e9ef; }
-    .actions { margin-top: 12px; display: flex; gap: 8px; }
+    .actions { margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; }
     button { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 14px; }
     .btn-approve { background: #22c55e; color: white; }
     .btn-reject { background: #ef4444; color: white; }
     .btn-refresh { background: #3b82f6; color: white; margin-bottom: 20px; }
-    input { padding: 10px; border-radius: 6px; border: 1px solid #2a3040; background: #0f1115; color: #e6e9ef; width: 100%; margin-bottom: 12px; }
+    .btn-ban { background: #ef4444; color: white; }
+    .btn-unban { background: #22c55e; color: white; }
+    .btn-feature { background: #f59e0b; color: white; }
+    input, textarea, select { padding: 10px; border-radius: 6px; border: 1px solid #2a3040; background: #0f1115; color: #e6e9ef; width: 100%; margin-bottom: 12px; }
+    textarea { min-height: 120px; resize: vertical; }
     .login-box { max-width: 400px; margin: 60px auto; }
     .hidden { display: none; }
     .empty { text-align: center; color: #9aa3b2; padding: 40px; }
+    .user-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 16px; }
+    .feature-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .feature-tag { padding: 4px 8px; background: #2a3040; border-radius: 4px; font-size: 12px; color: #9aa3b2; }
+    .feature-tag.disabled { background: #ef4444; color: white; }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>BMCL 付费审核后台</h1>
+    <h1>BMCL 管理后台</h1>
 
     <div id="loginBox" class="login-box card">
       <h2 style="margin-bottom:16px">管理员登录</h2>
@@ -40,11 +55,41 @@
     </div>
 
     <div id="adminPanel" class="hidden">
-      <div style="display:flex;gap:8px;margin-bottom:20px">
-        <button class="btn-refresh" onclick="loadPayments()">刷新列表</button>
+      <div class="tabs">
+        <div class="tab active" data-tab="payments" onclick="switchTab('payments')">付费审核</div>
+        <div class="tab" data-tab="users" onclick="switchTab('users')">用户管理</div>
+        <div class="tab" data-tab="announce" onclick="switchTab('announce')">发送公告</div>
+        <div style="flex:1"></div>
         <button class="btn-reject" onclick="logout()">退出登录</button>
       </div>
-      <div id="paymentsList"></div>
+
+      <!-- 付费审核 -->
+      <div id="tab-payments" class="tab-content active">
+        <button class="btn-refresh" onclick="loadPayments()">刷新列表</button>
+        <div id="paymentsList"></div>
+      </div>
+
+      <!-- 用户管理 -->
+      <div id="tab-users" class="tab-content">
+        <button class="btn-refresh" onclick="loadUsers()">刷新用户列表</button>
+        <div id="usersList" class="user-grid"></div>
+      </div>
+
+      <!-- 发送公告 -->
+      <div id="tab-announce" class="tab-content">
+        <div class="card">
+          <h3 style="margin-bottom:16px">发送全站公告</h3>
+          <input type="text" id="noticeTitle" placeholder="公告标题">
+          <textarea id="noticeContent" placeholder="公告内容"></textarea>
+          <select id="noticeLevel" style="margin-bottom:16px">
+            <option value="info">信息（蓝色）</option>
+            <option value="warning">警告（黄色）</option>
+            <option value="danger">危险（红色）</option>
+          </select>
+          <button class="btn-approve" onclick="sendNotice()">发布公告</button>
+          <p id="noticeMsg" style="margin-top:12px;color:#22c55e"></p>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -90,6 +135,12 @@
       document.getElementById('adminPanel').classList.remove('hidden');
     }
 
+    function switchTab(name) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === 'tab-' + name));
+      if (name === 'users') loadUsers();
+    }
+
     async function loadPayments() {
       const list = document.getElementById('paymentsList');
       list.innerHTML = '<p class="empty">加载中...</p>';
@@ -106,6 +157,163 @@
       }
     }
 
+    function renderPayments(payments) {
+      const list = document.getElementById('paymentsList');
+      if (!payments.length) {
+        list.innerHTML = '<p class="empty">暂无待审核单据</p>';
+        return;
+      }
+      list.innerHTML = payments.map(p => `
+        <div class="card">
+          <div class="card-header">
+            <strong>${esc(p.username)}</strong>
+            <span class="badge badge-${p.status}">${p.status === 'pending' ? '待审核' : p.status === 'approved' ? '已通过' : '已拒绝'}</span>
+          </div>
+          <div class="field"><strong>订单号：</strong>${esc(p.orderId)}</div>
+          <div class="field"><strong>金额：</strong>¥${p.amount || 5}</div>
+          <div class="field"><strong>联系方式：</strong>${esc(p.contact || '未填写')}</div>
+          <div class="field"><strong>备注：</strong>${esc(p.note || '无')}</div>
+          <div class="field"><strong>提交时间：</strong>${new Date(p.createdAt).toLocaleString('zh-CN')}</div>
+          ${p.status === 'pending' ? `
+            <div class="actions">
+              <button class="btn-approve" onclick="approve('${p.id}', true)">通过并开通 1 年</button>
+              <button class="btn-reject" onclick="approve('${p.id}', false)">拒绝</button>
+            </div>
+          ` : ''}
+        </div>
+      `).join('');
+    }
+
+    async function approve(paymentId, approve) {
+      try {
+        const res = await fetch('/api/admin/approve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          body: JSON.stringify({ paymentId, approve, days: 365 })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message);
+        loadPayments();
+      } catch (err) {
+        alert('操作失败：' + err.message);
+      }
+    }
+
+    async function loadUsers() {
+      const list = document.getElementById('usersList');
+      list.innerHTML = '<p class="empty">加载中...</p>';
+      try {
+        const res = await fetch('/api/admin/users', {
+          headers: { 'Authorization': 'Bearer ' + token }
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message || '加载失败');
+        renderUsers(data.users || []);
+      } catch (err) {
+        list.innerHTML = '<p class="empty" style="color:#ef4444">' + err.message + '</p>';
+      }
+    }
+
+    function renderUsers(users) {
+      const list = document.getElementById('usersList');
+      if (!users.length) {
+        list.innerHTML = '<p class="empty">暂无注册用户</p>';
+        return;
+      }
+      const features = ['ai', 'music', 'wallpaper', 'servers', 'saves'];
+      list.innerHTML = users.map(u => `
+        <div class="card">
+          <div class="card-header">
+            <strong>${esc(u.username)}</strong>
+            <span class="badge ${u.banned ? 'badge-banned' : 'badge-normal'}">${u.banned ? '已封禁' : '正常'}</span>
+          </div>
+          <div class="field"><strong>邮箱：</strong>${esc(u.email || '未填写')}</div>
+          <div class="field"><strong>手机号：</strong>${esc(u.phone || '未填写')}</div>
+          <div class="field"><strong>IP：</strong>${esc(u.ip || '未知')}</div>
+          <div class="field"><strong>系统：</strong>${esc(u.os || '未知')}</div>
+          <div class="field"><strong>付费：</strong>${u.premium ? '已开通（至 ' + new Date(u.premiumUntil).toLocaleDateString('zh-CN') + '）' : '未开通'}</div>
+          <div class="field"><strong>注册时间：</strong>${new Date(u.createdAt).toLocaleString('zh-CN')}</div>
+          <div class="field"><strong>最后登录：</strong>${new Date(u.lastLoginAt).toLocaleString('zh-CN')}</div>
+          <div class="field"><strong>配置：</strong>${esc(JSON.stringify(u.config || {}))}</div>
+          <div class="feature-tags">
+            ${features.map(f => `<span class="feature-tag ${(u.disabledFeatures || []).includes(f) ? 'disabled' : ''}">${f}</span>`).join('')}
+          </div>
+          <div class="actions">
+            ${u.banned
+              ? `<button class="btn-unban" onclick="toggleBan('${u.username}', false)">解封</button>`
+              : `<button class="btn-ban" onclick="toggleBan('${u.username}', true)">封禁</button>`}
+            ${features.map(f => `
+              <button class="btn-feature" onclick="toggleFeature('${u.username}', '${f}', ${!(u.disabledFeatures || []).includes(f)})">
+                ${(u.disabledFeatures || []).includes(f) ? '启用' : '禁用'}${f}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function toggleBan(username, banned) {
+      try {
+        const res = await fetch('/api/admin/ban', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          body: JSON.stringify({ username, banned })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message);
+        loadUsers();
+      } catch (err) {
+        alert('操作失败：' + err.message);
+      }
+    }
+
+    async function toggleFeature(username, feature, disabled) {
+      try {
+        const res = await fetch('/api/admin/feature', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          body: JSON.stringify({ username, feature, disabled })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message);
+        loadUsers();
+      } catch (err) {
+        alert('操作失败：' + err.message);
+      }
+    }
+
+    async function sendNotice() {
+      const title = document.getElementById('noticeTitle').value.trim();
+      const content = document.getElementById('noticeContent').value.trim();
+      const level = document.getElementById('noticeLevel').value;
+      const msg = document.getElementById('noticeMsg');
+      if (!title || !content) {
+        msg.textContent = '标题和内容不能为空';
+        msg.style.color = '#ef4444';
+        return;
+      }
+      try {
+        const res = await fetch('/api/admin/announce', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          body: JSON.stringify({ title, content, level })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message);
+        msg.textContent = '公告发布成功！';
+        msg.style.color = '#22c55e';
+        document.getElementById('noticeTitle').value = '';
+        document.getElementById('noticeContent').value = '';
+      } catch (err) {
+        msg.textContent = '发布失败：' + err.message;
+        msg.style.color = '#ef4444';
+      }
+    }
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+
     if (token) {
       document.getElementById('adminToken').value = token;
       login();
@@ -114,59 +322,6 @@
     document.getElementById('adminToken').addEventListener('keydown', function(e) {
       if (e.key === 'Enter') login();
     });
-
-    function renderPayments(payments) {
-      const list = document.getElementById('paymentsList');
-      if (!payments.length) {
-        list.innerHTML = '<p class="empty">暂无单据</p>';
-        return;
-      }
-      list.innerHTML = payments.map(p => `
-        <div class="card">
-          <div class="card-header">
-            <strong>${escapeHtml(p.username)}</strong>
-            <span class="badge badge-${p.status}">${statusText(p.status)}</span>
-          </div>
-          <div class="field"><strong>订单号：</strong>${escapeHtml(p.orderId)}</div>
-          <div class="field"><strong>金额：</strong>¥${p.amount}</div>
-          <div class="field"><strong>联系方式：</strong>${escapeHtml(p.contact || '未填写')}</div>
-          <div class="field"><strong>备注：</strong>${escapeHtml(p.note || '无')}</div>
-          <div class="field"><strong>提交时间：</strong>${new Date(p.createdAt).toLocaleString('zh-CN')}</div>
-          ${p.status === 'pending' ? `
-            <div class="actions">
-              <button class="btn-approve" onclick="review('${p.id}', true)">通过并开通 1 年</button>
-              <button class="btn-reject" onclick="review('${p.id}', false)">拒绝</button>
-            </div>
-          ` : ''}
-        </div>
-      `).join('');
-    }
-
-    async function review(id, approve) {
-      try {
-        const res = await fetch('/api/admin/approve', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
-          body: JSON.stringify({ paymentId: id, approve, days: 365 })
-        });
-        const data = await res.json();
-        if (!data.success) throw new Error(data.message || '操作失败');
-        alert(approve ? '已开通' : '已拒绝');
-        loadPayments();
-      } catch (err) {
-        alert(err.message);
-      }
-    }
-
-    function statusText(s) {
-      return { pending: '待审核', approved: '已通过', rejected: '已拒绝' }[s] || s;
-    }
-
-    function escapeHtml(str) {
-      const div = document.createElement('div');
-      div.textContent = str;
-      return div.innerHTML;
-    }
   </script>
 </body>
 </html>

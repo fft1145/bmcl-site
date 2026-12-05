@@ -31,6 +31,27 @@ function blobStore() {
         if (data) payments.push(data);
       }
       return payments;
+    },
+    async listUsers() {
+      const { blobs } = await store.list({ prefix: 'user:' });
+      const users = [];
+      for (const blob of blobs) {
+        const data = await store.get(blob.key, { type: 'json' });
+        if (data) users.push(data);
+      }
+      return users;
+    },
+    async saveNotice(notice) {
+      await store.set(`notice:${notice.id}`, JSON.stringify(notice));
+    },
+    async listNotices() {
+      const { blobs } = await store.list({ prefix: 'notice:' });
+      const notices = [];
+      for (const blob of blobs) {
+        const data = await store.get(blob.key, { type: 'json' });
+        if (data) notices.push(data);
+      }
+      return notices;
     }
   };
 }

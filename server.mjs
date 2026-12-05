@@ -90,6 +90,19 @@ const store = {
   async listPayments() {
     const payments = await this._load('payments');
     return Object.values(payments);
+  },
+  async listUsers() {
+    const users = await this._load('users');
+    return Object.values(users);
+  },
+  async saveNotice(notice) {
+    const notices = await this._load('notices');
+    notices[notice.id] = notice;
+    await this._save('notices', notices);
+  },
+  async listNotices() {
+    const notices = await this._load('notices');
+    return Object.values(notices);
   }
 };
 
