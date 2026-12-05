@@ -24,7 +24,7 @@
         <a href="privacy.html">隐私条款</a>
       </nav>
       <div class="header-actions">
-        <a class="btn btn-sm btn-outline" href="downloads/BMCL-2.7.0-full.zip" download>下载完整包</a>
+        <a class="btn btn-sm btn-outline" href="downloads/BMCL-2.7.1-full.zip" download>下载完整包</a>
       </div>
     </div>
   </header>
@@ -40,16 +40,18 @@
           <p class="section-desc">每次更新都写清楚改了什么，从最新版本往前翻阅。</p>
         </div>
         <article class="changelog-item">
-          <div class="changelog-ver"><b>v2.7.0</b><span>2026-12-05</span></div>
+          <div class="changelog-ver"><b>v2.7.1</b><span>2026-12-05</span></div>
           <ul>
+            <li><b>启动器独立账号：</b>注册/登录与游戏账号完全隔离，支持邮箱/手机号注册。</li>
+            <li><b>隐私条款：</b>登录/注册前强制分页阅读（每页10秒），防止未阅读声称有后门。</li>
+            <li><b>AI助手：</b>豆包（MiniMax）免费使用，DeepSeek保持付费权限。</li>
+            <li><b>服务器推荐：</b>接入MC百科（play.mcmod.cn）服务器列表。</li>
+            <li><b>管理后台：</b>用户管理（IP/邮箱/手机号/操作系统/配置查看）、封禁用户、功能禁用、发送公告。</li>
+            <li><b>官网：</b>导航添加隐私条款入口，更新日志独立页面。</li>
             <li><b>音乐播放器：</b>新增可拖动播放进度条，新增网易云音乐音源，支持 B 站 / 网易云切换。</li>
-            <li><b>服务器推荐：</b>接入我的世界服务器网推荐 API，实时展示热门服务器。</li>
             <li><b>存档收藏：</b>最近游玩与管理版本存档均可收藏，「我的收藏」统一展示。</li>
-            <li><b>启动器账号：</b>新增独立启动器账号注册 / 登录，与游戏账号完全隔离。</li>
             <li><b>付费功能：</b>自定义动态背景、增强 AI 助手（公共 API）改为付费权限，支持爱发电单据提交与后台审核。</li>
-            <li><b>管理后台：</b>官网新增 <code>/admin.html</code> 付费审核后台。</li>
-            <li><b>后端架构：</b>统一使用 Netlify Functions / Node.js + 文件存储，不再依赖 Cloudflare。</li>
-            <li><b>版本号：</b>启动器、源码包与完整包统一升至 2.7.0。</li>
+            <li><b>后端架构：</b>统一使用 Node.js + 文件存储，不再依赖 Cloudflare。</li>
           </ul>
         </article>
 
@@ -287,7 +289,7 @@
 
   <footer class="site-footer">
     <div class="container footer-bottom-inner">
-      <p>© 2026 FFT STUDIO · BMCL 2.7.0 · <a href="privacy.html" style="color:var(--accent);text-decoration:none;">隐私条款与用户协议</a></p>
+      <p>© 2026 FFT STUDIO · BMCL 2.7.1 · <a href="privacy.html" style="color:var(--accent);text-decoration:none;">隐私条款与用户协议</a></p>
       <p class="footer-legal">BMCL 由 FFT STUDIO 在爱发电发布。Minecraft 是 Mojang Studios 的商标，本站与 Mojang 无关。</p>
     </div>
   </footer>
