@@ -88,6 +88,8 @@
           </select>
           <button class="btn-approve" onclick="sendNotice()">发布公告</button>
           <p id="noticeMsg" style="margin-top:12px;color:#22c55e"></p>
+          <h4 style="margin:24px 0 12px">最近公告</h4>
+          <div id="noticeList"><p class="empty">加载中...</p></div>
         </div>
       </div>
     </div>
@@ -139,6 +141,7 @@
       document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
       document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === 'tab-' + name));
       if (name === 'users') loadUsers();
+      if (name === 'announce') loadNoticeList();
     }
 
     async function loadPayments() {
@@ -304,9 +307,54 @@
         msg.style.color = '#22c55e';
         document.getElementById('noticeTitle').value = '';
         document.getElementById('noticeContent').value = '';
+        loadNoticeList();
       } catch (err) {
         msg.textContent = '发布失败：' + err.message;
         msg.style.color = '#ef4444';
+      }
+    }
+
+    async function loadNoticeList() {
+      const list = document.getElementById('noticeList');
+      if (!list) return;
+      list.innerHTML = '<p class="empty">加载中...</p>';
+      try {
+        const res = await fetch('/api/notices');
+        const data = await res.json();
+        const notices = data.notices || [];
+        if (!notices.length) {
+          list.innerHTML = '<p class="empty">暂无公告</p>';
+          return;
+        }
+        list.innerHTML = notices.map(n => `
+          <div class="card">
+            <div class="card-header">
+              <strong>${esc(n.title)}</strong>
+              <span class="badge">${esc(n.level || 'info')}</span>
+            </div>
+            <div class="field">${esc(n.content)}</div>
+            <div class="field"><strong>发布时间：</strong>${new Date(n.createdAt).toLocaleString('zh-CN')}</div>
+            <div class="actions"><button class="btn-reject" onclick="removeNotice('${esc(n.id)}')">撤回</button></div>
+          </div>
+        `).join('');
+      } catch (err) {
+        list.innerHTML = '<p class="empty" style="color:#ef4444">' + err.message + '</p>';
+      }
+    }
+
+    async function removeNotice(id) {
+      if (!confirm('确定撤回这条公告？撤回后启动器将不再显示。')) return;
+      try {
+        const res = await fetch('/api/admin/announce-remove', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+          body: JSON.stringify({ id })
+        });
+        const data = await res.json();
+        if (!data.success) throw new Error(data.message);
+        loadNoticeList();
+      } catch (err) {
+        alert('撤回失败：' + err.message);
       }
     }
 

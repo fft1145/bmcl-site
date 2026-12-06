@@ -371,11 +371,20 @@ async function handleAdminAnnounce(body, headers, store, adminToken) {
   return json({ success: true, notice });
 }
 
-async function handleNotices() {
+async function handleAdminAnnounceRemove(body, headers, store, adminToken) {
+  if (!requireAdmin(headers, adminToken)) return error('管理员令牌无效', 401);
+  if (!body.id) return error('缺少公告 ID');
+  const removed = await store.deleteNotice(String(body.id));
+  if (!removed) return error('公告不存在', 404);
+  return json({ success: true });
+}
+
+async function handleNotices(store) {
   try {
     const notices = await store.listNotices();
     return json({ success: true, notices: notices.filter(n => n.published).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)) });
-  } catch {
+  } catch (err) {
+    console.error('load notices failed:', err);
     return json({ success: true, notices: [] });
   }
 }
@@ -431,7 +440,8 @@ async function route(path, method, body, headers, store, secret, adminToken, env
   if (path === 'admin/ban' && method === 'POST') return handleAdminBan(body, headers, store, adminToken);
   if (path === 'admin/feature' && method === 'POST') return handleAdminFeature(body, headers, store, adminToken);
   if (path === 'admin/announce' && method === 'POST') return handleAdminAnnounce(body, headers, store, adminToken);
-  if (path === 'notices' && method === 'GET') return handleNotices();
+  if (path === 'admin/announce-remove' && method === 'POST') return handleAdminAnnounceRemove(body, headers, store, adminToken);
+  if (path === 'notices' && method === 'GET') return handleNotices(store);
   if (path === 'servers/recommend' && method === 'GET') return handleServersRecommend();
   return error('接口不存在', 404);
 }

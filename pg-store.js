@@ -315,6 +315,11 @@ async function pgStore() {
     async listNotices() {
       const res = await p.query('SELECT * FROM notices ORDER BY created_at DESC');
       return res.rows.map(rowToNotice);
+    },
+
+    async deleteNotice(id) {
+      const res = await p.query('DELETE FROM notices WHERE id = $1 RETURNING id', [id]);
+      return Boolean(res.rows[0]);
     }
   };
 }
