@@ -24,7 +24,7 @@
         <a href="privacy.html">隐私条款</a>
       </nav>
       <div class="header-actions">
-        <a class="btn btn-sm btn-outline" href="downloads/BMCL-2.7.1-full.zip" download>下载完整包</a>
+        <a class="btn btn-sm btn-outline" href="downloads/BMCL-2.7.2-full.zip" download>下载完整包</a>
       </div>
     </div>
   </header>
@@ -39,6 +39,18 @@
           </div>
           <p class="section-desc">每次更新都写清楚改了什么，从最新版本往前翻阅。</p>
         </div>
+        <article class="changelog-item">
+          <div class="changelog-ver"><b>v2.7.2</b><span>2026-12-06</span></div>
+          <ul>
+            <li><b>找回密码：</b>忘记密码时，系统向注册时填写的邮箱或手机号发送验证码，验证通过后直接设置新密码。</li>
+            <li><b>邮箱验证码：</b>复用主网站（fft-api）的 Resend / Brevo 邮件配置发送，启动器不需要重复保存邮件密钥。</li>
+            <li><b>手机验证码：</b>通过短信服务发送；未配置短信服务时会提示改用邮箱找回。</li>
+            <li><b>注册联系方式：</b>邮箱与手机号改为二选一，并作为找回密码的唯一凭证。</li>
+            <li><b>隐私条款：</b>已登录用户与手机号注册用户不再重复强制阅读。</li>
+            <li><b>安全：</b>验证码 10 分钟有效、60 秒内不可重发、最多尝试 5 次；重置密码后其他设备的旧登录状态自动失效。</li>
+          </ul>
+        </article>
+
         <article class="changelog-item">
           <div class="changelog-ver"><b>v2.7.1</b><span>2026-12-05</span></div>
           <ul>
@@ -289,7 +301,7 @@
 
   <footer class="site-footer">
     <div class="container footer-bottom-inner">
-      <p>© 2026 FFT STUDIO · BMCL 2.7.1 · <a href="privacy.html" style="color:var(--accent);text-decoration:none;">隐私条款与用户协议</a></p>
+      <p>© 2026 FFT STUDIO · BMCL 2.7.2 · <a href="privacy.html" style="color:var(--accent);text-decoration:none;">隐私条款与用户协议</a></p>
       <p class="footer-legal">BMCL 由 FFT STUDIO 在爱发电发布。Minecraft 是 Mojang Studios 的商标，本站与 Mojang 无关。</p>
     </div>
   </footer>

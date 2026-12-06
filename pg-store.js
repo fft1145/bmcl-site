@@ -42,8 +42,10 @@ async function initSchema() {
         banned BOOLEAN DEFAULT FALSE,
         disabled_features JSONB DEFAULT '[]',
         created_at TIMESTAMP DEFAULT NOW(),
-        last_login_at TIMESTAMP DEFAULT NOW()
+        last_login_at TIMESTAMP DEFAULT NOW(),
+        password_changed_at TIMESTAMP
       );
+      ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at TIMESTAMP;
       CREATE TABLE IF NOT EXISTS payments (
         id VARCHAR(64) PRIMARY KEY,
         username VARCHAR(24) NOT NULL,
@@ -66,6 +68,19 @@ async function initSchema() {
       CREATE INDEX IF NOT EXISTS idx_payments_username ON payments(username);
       CREATE INDEX IF NOT EXISTS idx_payments_status ON payments(status);
       CREATE INDEX IF NOT EXISTS idx_notices_published ON notices(published);
+      CREATE TABLE IF NOT EXISTS password_resets (
+        id BIGSERIAL PRIMARY KEY,
+        username VARCHAR(24) NOT NULL REFERENCES users(username) ON DELETE CASCADE,
+        channel VARCHAR(10) NOT NULL,
+        destination VARCHAR(100) NOT NULL,
+        code_hash VARCHAR(64) DEFAULT '',
+        verify_token TEXT DEFAULT '',
+        attempts INTEGER DEFAULT 0,
+        expires_at TIMESTAMP NOT NULL,
+        used_at TIMESTAMP,
+        created_at TIMESTAMP DEFAULT NOW()
+      );
+      CREATE INDEX IF NOT EXISTS idx_password_resets_user ON password_resets(username, channel, created_at DESC);
     `);
   } finally {
     client.release();
@@ -90,7 +105,8 @@ function rowToUser(row) {
     banned: row.banned,
     disabledFeatures: row.disabled_features || [],
     createdAt: row.created_at ? row.created_at.toISOString() : new Date().toISOString(),
-    lastLoginAt: row.last_login_at ? row.last_login_at.toISOString() : new Date().toISOString()
+    lastLoginAt: row.last_login_at ? row.last_login_at.toISOString() : new Date().toISOString(),
+    passwordChangedAt: row.password_changed_at ? row.password_changed_at.toISOString() : null
   };
 }
 
@@ -121,6 +137,22 @@ function rowToNotice(row) {
   };
 }
 
+function rowToPasswordReset(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    username: row.username,
+    channel: row.channel,
+    destination: row.destination,
+    codeHash: row.code_hash || '',
+    verifyToken: row.verify_token || '',
+    attempts: Number(row.attempts) || 0,
+    expiresAt: row.expires_at ? row.expires_at.toISOString() : null,
+    usedAt: row.used_at ? row.used_at.toISOString() : null,
+    createdAt: row.created_at ? row.created_at.toISOString() : new Date().toISOString()
+  };
+}
+
 async function pgStore() {
   await initSchema();
   const p = getPool();
@@ -133,8 +165,8 @@ async function pgStore() {
 
     async saveUser(user) {
       await p.query(`
-        INSERT INTO users (username, salt, hash, iterations, email, phone, ip, os, config, premium, premium_until, banned, disabled_features, created_at, last_login_at)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+        INSERT INTO users (username, salt, hash, iterations, email, phone, ip, os, config, premium, premium_until, banned, disabled_features, created_at, last_login_at, password_changed_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
         ON CONFLICT (username) DO UPDATE SET
           salt = EXCLUDED.salt,
           hash = EXCLUDED.hash,
@@ -148,6 +180,7 @@ async function pgStore() {
           premium_until = EXCLUDED.premium_until,
           banned = EXCLUDED.banned,
           disabled_features = EXCLUDED.disabled_features,
+          password_changed_at = EXCLUDED.password_changed_at,
           last_login_at = EXCLUDED.last_login_at
       `, [
         user.username.toLowerCase(),
@@ -164,8 +197,65 @@ async function pgStore() {
         Boolean(user.banned),
         JSON.stringify(user.disabledFeatures || []),
         user.createdAt ? new Date(user.createdAt) : new Date(),
-        user.lastLoginAt ? new Date(user.lastLoginAt) : new Date()
+        user.lastLoginAt ? new Date(user.lastLoginAt) : new Date(),
+        user.passwordChangedAt ? new Date(user.passwordChangedAt) : null
       ]);
+    },
+
+    async getLatestPasswordReset(username, channel) {
+      const res = await p.query(`
+        SELECT * FROM password_resets
+        WHERE username = $1 AND channel = $2
+        ORDER BY created_at DESC, id DESC LIMIT 1
+      `, [String(username).toLowerCase(), channel]);
+      return rowToPasswordReset(res.rows[0]);
+    },
+
+    async savePasswordReset(reset) {
+      const client = await p.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`
+          UPDATE password_resets SET used_at = NOW()
+          WHERE username = $1 AND channel = $2 AND used_at IS NULL
+        `, [reset.username.toLowerCase(), reset.channel]);
+        const res = await client.query(`
+          INSERT INTO password_resets (username, channel, destination, code_hash, verify_token, attempts, expires_at, created_at)
+          VALUES ($1, $2, $3, $4, $5, 0, $6, NOW())
+          RETURNING *
+        `, [
+          reset.username.toLowerCase(),
+          reset.channel,
+          reset.destination,
+          reset.codeHash || '',
+          reset.verifyToken || '',
+          new Date(reset.expiresAt)
+        ]);
+        await client.query('COMMIT');
+        return rowToPasswordReset(res.rows[0]);
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
+      }
+    },
+
+    async incrementPasswordResetAttempts(id) {
+      const res = await p.query(`
+        UPDATE password_resets SET attempts = attempts + 1
+        WHERE id = $1 AND used_at IS NULL RETURNING attempts
+      `, [id]);
+      return res.rows[0] ? Number(res.rows[0].attempts) : 5;
+    },
+
+    async consumePasswordReset(id) {
+      const res = await p.query(`
+        UPDATE password_resets SET used_at = NOW()
+        WHERE id = $1 AND used_at IS NULL AND expires_at > NOW()
+        RETURNING id
+      `, [id]);
+      return Boolean(res.rows[0]);
     },
 
     async getPayment(id) {

@@ -3,9 +3,14 @@
  */
 
 const crypto = require('node:crypto');
+const { sendEmailCode, verifyEmailCode } = require('../../mail.js');
+const { sendSmsCode } = require('../../sms.js');
 
 const PBKDF2_ITERATIONS = 100000;
 const SESSION_TTL = 7 * 24 * 3600;
+const RESET_CODE_TTL_MS = 10 * 60 * 1000;
+const RESET_CODE_RESEND_MS = 60 * 1000;
+const RESET_MAX_ATTEMPTS = 5;
 
 function json(data, status = 200) {
   return { statusCode: status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type, Authorization' }, body: JSON.stringify(data) };
@@ -52,6 +57,41 @@ function bearer(headers) {
   return auth.replace(/^Bearer\s+/i, '').trim();
 }
 
+function normalizeEmail(value) {
+  return String(value || '').trim().toLowerCase();
+}
+
+function normalizePhone(value) {
+  return String(value || '').trim().replace(/[\s()\-]/g, '');
+}
+
+function validEmail(email) {
+  return email.length <= 100 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+function validPhone(phone) {
+  return /^(?:\+[1-9]\d{6,14}|1[3-9]\d{9})$/.test(phone);
+}
+
+function resetCodeHash(secret, username, channel, code) {
+  return crypto.createHmac('sha256', secret)
+    .update([String(username).toLowerCase(), channel, code].join(':'))
+    .digest('hex');
+}
+
+function resetRequested() {
+  return json({ success: true, message: '如果账号与联系方式匹配，验证码已发送，请注意查收' });
+}
+
+function maskDestination(channel, value) {
+  if (channel === 'email') {
+    const [name, domain] = String(value).split('@');
+    if (!domain) return value;
+    return name.slice(0, 2) + '***@' + domain;
+  }
+  return String(value).replace(/^(\+?\d{3})\d+(\d{4})$/, '$1****$2');
+}
+
 function publicUser(user) {
   if (!user) return null;
   return {
@@ -84,19 +124,24 @@ function adminUser(user) {
 }
 
 async function handleRegister(body, store, secret) {
-  const { username, password, email, phone } = body;
+  const { username, password } = body;
+  const email = normalizeEmail(body.email);
+  const phone = normalizePhone(body.phone);
   const name = String(username || '').trim();
   if (!name || name.length < 2 || name.length > 24) return error('用户名需为 2 到 24 位');
   if (!/^[a-zA-Z0-9_\-]+$/.test(name)) return error('用户名只能包含字母、数字、下划线和短横线');
   if (!password || String(password).length < 6) return error('密码至少 6 位');
+  if (Boolean(email) === Boolean(phone)) return error('请填写邮箱或手机号其中一项，用于找回密码');
+  if (email && !validEmail(email)) return error('邮箱格式不正确');
+  if (phone && !validPhone(phone)) return error('手机号格式不正确');
   const existing = await store.getUser(name);
   if (existing) return error('用户名已被注册', 409);
   const { salt, hash, iterations } = hashPassword(password);
   const user = {
     username: name,
     salt, hash, iterations,
-    email: String(email || '').trim().slice(0, 100),
-    phone: String(phone || '').trim().slice(0, 20),
+    email,
+    phone,
     ip: '',
     os: '',
     config: {},
@@ -128,12 +173,107 @@ async function handleLogin(body, headers, store, secret) {
   return json({ success: true, token, user: publicUser(user) });
 }
 
+async function handleForgotPassword(body, store, secret, env) {
+  const name = String(body.username || '').trim().toLowerCase();
+  if (!name) return error('请输入启动器账号');
+  const user = await store.getUser(name);
+  if (!user || user.banned) return resetRequested();
+  const channel = user.email ? 'email' : (user.phone ? 'phone' : '');
+  if (!channel) return error('该账号未绑定邮箱或手机号，请联系管理员重置密码');
+  const destination = channel === 'email' ? user.email : user.phone;
+  const latest = await store.getLatestPasswordReset(name, channel);
+  if (latest && Date.now() - new Date(latest.createdAt).getTime() < RESET_CODE_RESEND_MS) {
+    return error('验证码发送过于频繁，请 1 分钟后重试', 429);
+  }
+  const expiresAt = new Date(Date.now() + RESET_CODE_TTL_MS).toISOString();
+  if (channel === 'email') {
+    const sent = await sendEmailCode(env, destination, user.username);
+    if (!sent.ok) return error(sent.message || '邮件发送失败，请稍后再试', 502);
+    await store.savePasswordReset({
+      username: name,
+      channel,
+      destination,
+      codeHash: '',
+      verifyToken: sent.verifyToken,
+      expiresAt
+    });
+  } else {
+    const code = String(crypto.randomInt(100000, 1000000));
+    const sent = await sendSmsCode(env, destination, code);
+    if (!sent.ok) return error(sent.message || '短信发送失败，请稍后再试', 502);
+    await store.savePasswordReset({
+      username: name,
+      channel,
+      destination,
+      codeHash: resetCodeHash(secret, name, channel, code),
+      verifyToken: '',
+      expiresAt
+    });
+  }
+  return json({
+    success: true,
+    channel,
+    masked: maskDestination(channel, destination),
+    message: channel === 'email' ? '验证码已发送到注册邮箱' : '验证码已发送到注册手机号'
+  });
+}
+
+async function handleResetPassword(body, store, secret, env) {
+  const name = String(body.username || '').trim().toLowerCase();
+  const code = String(body.code || '').trim();
+  const password = String(body.password || '');
+  if (!name) return error('请输入启动器账号');
+  if (!/^\d{6}$/.test(code)) return error('验证码为 6 位数字');
+  if (password.length < 6) return error('新密码至少 6 位');
+  const user = await store.getUser(name);
+  if (!user) return error('账号不存在', 404);
+  if (user.banned) return error('账号已被封禁，请联系管理员', 403);
+  const channel = user.email ? 'email' : (user.phone ? 'phone' : '');
+  if (!channel) return error('该账号未绑定邮箱或手机号，请联系管理员重置密码');
+  const reset = await store.getLatestPasswordReset(name, channel);
+  if (!reset) return error('请先获取验证码');
+  if (reset.usedAt) return error('验证码已使用，请重新获取');
+  if (new Date(reset.expiresAt).getTime() < Date.now()) return error('验证码已过期，请重新获取');
+  if (reset.attempts >= RESET_MAX_ATTEMPTS) return error('验证码错误次数过多，请重新获取');
+
+  let valid = false;
+  let message = '验证码不正确';
+  if (channel === 'email') {
+    const checked = await verifyEmailCode(env, user.email, code, reset.verifyToken);
+    valid = checked.valid;
+    message = checked.message;
+  } else {
+    const expected = reset.codeHash || '';
+    const actual = resetCodeHash(secret, name, channel, code);
+    valid = expected.length === actual.length &&
+      crypto.timingSafeEqual(Buffer.from(actual), Buffer.from(expected));
+  }
+  if (!valid) {
+    await store.incrementPasswordResetAttempts(reset.id);
+    return error(message || '验证码不正确', 400);
+  }
+  const consumed = await store.consumePasswordReset(reset.id);
+  if (!consumed) return error('验证码已失效，请重新获取');
+
+  const { salt, hash, iterations } = hashPassword(password);
+  user.salt = salt;
+  user.hash = hash;
+  user.iterations = iterations;
+  user.passwordChangedAt = new Date().toISOString();
+  await store.saveUser(user);
+  return json({ success: true, message: '密码已重置，请使用新密码登录' });
+}
+
 async function handleProfile(headers, store, secret) {
   const session = verifyToken(bearer(headers), secret);
   if (!session || session.role !== 'user') return error('登录已失效，请重新登录', 401);
   const user = await store.getUser(session.sub);
   if (!user) return error('账号不存在', 404);
   if (user.banned) return error('账号已被封禁', 403);
+  const passwordChangedAt = user.passwordChangedAt ? new Date(user.passwordChangedAt).getTime() : 0;
+  if (passwordChangedAt && (!session.iat || session.iat < passwordChangedAt)) {
+    return error('登录已失效：密码已修改，请重新登录', 401);
+  }
   return json({ success: true, user: publicUser(user) });
 }
 
@@ -277,9 +417,12 @@ async function handleServersRecommend() {
   }
 }
 
-async function route(path, method, body, headers, store, secret, adminToken) {
+async function route(path, method, body, headers, store, secret, adminToken, env) {
+  env = env || process.env;
   if (path === 'auth/register' && method === 'POST') return handleRegister(body, store, secret);
   if (path === 'auth/login' && method === 'POST') return handleLogin(body, headers, store, secret);
+  if (path === 'auth/forgot-password' && method === 'POST') return handleForgotPassword(body, store, secret, env);
+  if (path === 'auth/reset-password' && method === 'POST') return handleResetPassword(body, store, secret, env);
   if (path === 'auth/profile' && method === 'GET') return handleProfile(headers, store, secret);
   if (path === 'payment/submit' && method === 'POST') return handlePaymentSubmit(body, headers, store, secret);
   if (path === 'admin/payments' && method === 'GET') return handleAdminPayments(headers, store, adminToken);

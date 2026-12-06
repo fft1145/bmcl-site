@@ -20,7 +20,7 @@ exports.handler = async (event) => {
   const secret = process.env.SESSION_SECRET || 'bmcl-dev-secret';
   const adminToken = process.env.ADMIN_TOKEN || '';
   try {
-    return await route(path, method, body, event.headers, store, secret, adminToken);
+    return await route(path, method, body, event.headers, store, secret, adminToken, process.env);
   } catch (err) {
     console.error('API error:', err);
     return { statusCode: 500, headers: CORS_HEADERS, body: JSON.stringify({ success: false, message: '服务器内部错误：' + (err.message || String(err)) }) };

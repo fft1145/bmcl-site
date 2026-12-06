@@ -70,7 +70,7 @@ const server = http.createServer(async (req, res) => {
     for await (const chunk of req) body += chunk;
     let data = {};
     try { data = JSON.parse(body || '{}'); } catch {}
-    const result = await route(pathname.slice(5), req.method, data, req.headers, store, SESSION_SECRET, ADMIN_TOKEN);
+    const result = await route(pathname.slice(5), req.method, data, req.headers, store, SESSION_SECRET, ADMIN_TOKEN, process.env);
     res.writeHead(result.statusCode, result.headers);
     res.end(result.body);
     return;
