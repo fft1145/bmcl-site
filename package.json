@@ -1,6 +1,6 @@
 {
   "name": "bmcl-site",
-  "version": "2.8.0",
+  "version": "2.8.1",
   "private": true,
   "description": "BMCL 官网与 Netlify Functions / Node.js 后端",
   "scripts": {
