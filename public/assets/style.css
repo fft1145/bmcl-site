@@ -966,6 +966,21 @@ code{
   font-variant-numeric:tabular-nums;
 }
 .changelog-item ul{margin:0;padding:0;list-style:none}
+.changelog-video{margin-top:18px}
+.changelog-video>p:first-child{
+  margin:0 0 10px;
+  font-size:12.5px;
+  font-weight:700;
+  letter-spacing:.4px;
+  color:#e6e6e6;
+}
+.changelog-video video{margin:0}
+.changelog-video-hint{
+  margin:10px 0 0;
+  font-size:11.5px;
+  color:#8a8a8a;
+  line-height:1.7;
+}
 .changelog-item li{
   position:relative;
   padding-left:16px;
