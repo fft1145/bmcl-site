@@ -948,6 +948,48 @@ code{
   border-radius:4px;
   background:linear-gradient(180deg,#141414 0%,#0f0f0f 100%);
 }
+.changelog-preview{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:14px;
+}
+.changelog-mini{
+  padding:22px 22px 18px;
+  border:1px solid #242424;
+  border-radius:6px;
+  background:linear-gradient(180deg,#141414 0%,#0f0f0f 100%);
+}
+.changelog-mini .cm-head{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:10px;
+  margin-bottom:12px;
+}
+.changelog-mini .cm-head b{font-size:15px;letter-spacing:.4px;color:#f0f0f0}
+.changelog-mini .cm-head span{font-size:11.5px;color:#7d7d7d}
+.changelog-mini ul{margin:0;padding:0;list-style:none}
+.changelog-mini li{
+  position:relative;
+  padding-left:14px;
+  margin-bottom:8px;
+  font-size:12.5px;
+  line-height:1.75;
+  color:#a9a9a9;
+}
+.changelog-mini li::before{
+  content:"";
+  position:absolute;
+  left:0;
+  top:9px;
+  width:5px;
+  height:5px;
+  border-radius:50%;
+  background:var(--accent,#5aa9ff);
+}
+@media (max-width:900px){
+  .changelog-preview{grid-template-columns:1fr}
+}
 .changelog-ver{
   display:flex;
   align-items:baseline;
