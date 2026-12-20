@@ -13,8 +13,13 @@ const PUBLIC = path.join(__dirname, 'public');
 const SESSION_SECRET = process.env.SESSION_SECRET || 'bmcl-dev-secret';
 const ADMIN_TOKEN = process.env.ADMIN_TOKEN || '';
 
-// 初始化 PostgreSQL 存储
-const store = await pgStore();
+// 数据库按需连接：启动阶段不阻塞，静态页面优先可用；连不上时接口返回 503
+let store = null;
+async function getStore() {
+  if (store) return store;
+  store = await pgStore();
+  return store;
+}
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -70,7 +75,15 @@ const server = http.createServer(async (req, res) => {
     for await (const chunk of req) body += chunk;
     let data = {};
     try { data = JSON.parse(body || '{}'); } catch {}
-    const result = await route(pathname.slice(5), req.method, data, req.headers, store, SESSION_SECRET, ADMIN_TOKEN, process.env);
+    let apiStore;
+    try {
+      apiStore = await getStore();
+    } catch (err) {
+      res.writeHead(503, { 'content-type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: 'service_unavailable', message: '数据库暂不可用，请稍后再试' }));
+      return;
+    }
+    const result = await route(pathname.slice(5), req.method, data, req.headers, apiStore, SESSION_SECRET, ADMIN_TOKEN, process.env);
     res.writeHead(result.statusCode, result.headers);
     res.end(result.body);
     return;
