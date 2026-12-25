@@ -40,6 +40,40 @@
           <p class="section-desc">每次更新都写清楚改了什么，从最新版本往前翻阅。</p>
         </div>
         <article class="changelog-item">
+          <div class="changelog-ver"><b>v3.1.1</b><span>2026-12-25</span></div>
+          <ul>
+            <li><b>基岩版历史版本下载：</b>下载页基岩分类新增「历史版本下载」，逐条收录社区分享的官方安装包直链，可手动添加、随时移除。</li>
+            <li><b>免责声明：</b>启动器不托管、不转存任何安装包，只保存链接；如权利人提出异议，删除条目即可生效，无需更新程序。</li>
+            <li><b>自动同步最新版：</b>启动时从官网拉取版本清单并本地缓存，操作区新增「刷新最新版」按钮，新版本无需更新启动器。</li>
+            <li>其余行为与 3.1.0 相同。</li>
+          </ul>
+        </article>
+
+        <article class="changelog-item">
+          <div class="changelog-ver"><b>v3.1.0</b><span>2026-12-24</span></div>
+          <ul>
+            <li><b>基岩版支持：</b>启动按钮旁新增下拉箭头，可在 Java 版与基岩版之间切换；选择基岩版会跳到下载页对应分类。</li>
+            <li><b>基岩版下载页：</b>新增「基岩版」分类，检测本机安装状态，一键唤起 Microsoft Store 或直接启动。</li>
+            <li><b>基岩内容包：</b>支持导入 <code>.mcaddon</code> / <code>.mcpack</code> / <code>.mcworld</code>，自动解压到 <code>com.mojang</code> 并可在界面里查看、删除。</li>
+            <li><b>随包附带合规核查报告：</b>安装目录 <code>resources/legal/</code> 内置《启动器非法提供游戏指控——技术与条款分析》中文版与 English 版（PDF + Markdown），断网也能查阅。</li>
+            <li><b>仓库与官网同步公开：</b>GitHub <code>docs/legal/</code> 长期留档，官网首页置顶并提供 PDF 下载，启动器公告同步说明。</li>
+            <li>其余行为与 2.9.6 相同。</li>
+          </ul>
+        </article>
+
+        <article class="changelog-item">
+          <div class="changelog-ver"><b>v2.9.6</b><span>2026-12-20</span></div>
+          <ul>
+            <li><b>首次使用先登录：</b>没有账号时启动器会先弹出登录墙，离线账号填个名字就能进入，也可以直接用微软正版登录，登录后才放行主界面。</li>
+            <li><b>数据跟着启动器走：</b>账号、设置、皮肤、音乐等数据自动保存在启动器所在目录的 <code>BMCLData</code>，装在 E 盘就留在 E 盘；旧版存在 C 盘的数据会在首次启动时自动迁移，迁移完成后删除旧目录。</li>
+            <li><b>联机房号更好认：</b>粘贴 <code>U/ABCD-EFGH-IJKL-MNOP</code> 也能识别，自动去掉 <code>U/</code> 前缀与空格，并统一大小写。</li>
+            <li><b>先校验再发请求：</b>房号格式不对时直接在界面上提示，不再把无效请求交给联机内核。</li>
+            <li><b>联机账号：</b>网页预览版的联机演示支持 EasyTier 账号登录，未登录时先提示登录，登录态保存在浏览器本地；桌面版沿用机器码免登录组网，界面不显示该卡片。</li>
+            <li>其余行为与 2.9.5 相同。</li>
+          </ul>
+        </article>
+
+        <article class="changelog-item">
           <div class="changelog-ver"><b>v2.9.5</b><span>2026-12-19</span></div>
           <ul>
             <li><b>多账户管理：</b>账号页支持多账号并存，可一键切换、重命名、删除，微软正版登录走设备代码流并自动入库。</li>
